@@ -1,56 +1,50 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "name": "deployator",
-  "description": "Deploy releases over SSH with rsync, archive ZIP / TAR, symlinks, SCP",
+  "description": "Command line interface for ssh-deploy-release: deploy releases over SSH with rsync, archive ZIP / TAR, symlinks, SFTP",
+  "keywords": [
+    "deploy",
+    "deployment",
+    "release",
+    "ssh",
+    "sftp",
+    "rsync",
+    "rollback",
+    "cli"
+  ],
   "author": {
     "name": "La Haute Société",
-    "url": "http://www.lahautesociete.com",
+    "url": "https://www.lahautesociete.com",
     "email": "dev@lahautesociete.com"
   },
-  "repository": "https://github.com/la-haute-societe/deployator",
+  "homepage": "https://github.com/la-haute-societe/deployator#readme",
+  "bugs": "https://github.com/la-haute-societe/deployator/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/la-haute-societe/deployator.git"
+  },
   "license": "MIT",
-  "main": "dist/index.js",
+  "type": "module",
+  "main": "src/index.js",
   "bin": {
-    "deployator": "dist/index.js"
+    "deployator": "src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.17.0"
   },
   "scripts": {
-    "prepare": "npm run build",
-    "test": "mocha --require @babel/register tests/**/*.spec.js",
-    "build": "babel src --out-dir dist && chmod +x dist/index.js"
-  },
-  "babel": {
-    "presets": [
-      [
-        "@babel/preset-env",
-        {
-          "targets": {
-            "node": "8"
-          }
-        }
-      ]
-    ]
+    "test": "node --test 'tests/*.spec.js'"
   },
   "devDependencies": {
-    "@babel/cli": "^7.5.5",
-    "@babel/core": "^7.5.5",
-    "@babel/node": "^7.5.5",
-    "@babel/preset-env": "^7.5.5",
-    "@babel/register": "^7.5.5",
-    "chai": "^4.2.0",
-    "jsdom": "^15.1.1",
-    "jsdom-global": "^3.0.2",
-    "mocha": "^6.2.0",
-    "rimraf": "^2.6.3",
-    "sinon": "^7.3.2",
-    "supports-color": "^7.0.0",
-    "tmp": "^0.1.0"
+    "sinon": "^22.1.0"
   },
   "dependencies": {
-    "chalk": "^2.4.2",
-    "columnify": "^1.5.4",
-    "extend": "^3.0.2",
-    "make-dir": "^3.0.0",
-    "ssh-deploy-release": "^4.0.0",
-    "yargs": "^13.3.0"
+    "chalk": "^6.0.1",
+    "columnify": "^1.6.0",
+    "ssh-deploy-release": "^5.0.0",
+    "yargs": "^18.2.1"
   }
 }

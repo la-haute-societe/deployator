@@ -1,9 +1,11 @@
-import extend         from 'extend';
-import process        from 'process';
-import path           from 'path';
-import fs             from 'fs';
+import process        from 'node:process';
+import path           from 'node:path';
+import fs             from 'node:fs';
+import { createRequire } from 'node:module';
 import chalk          from 'chalk';
 import columnify      from 'columnify';
+
+const require = createRequire(import.meta.url);
 
 
 /**
@@ -32,10 +34,11 @@ export default function (argv, Deployer) {
     const deployer = new Deployer(configuration);
 
     // Return public API
+    // done: optional callback, called with an error if the operation failed
     return {
-        deploy:   () => deployer.deployRelease(),
-        remove:   () => deployer.removeRelease(),
-        rollback: () => deployer.rollbackToPreviousRelease(),
+        deploy:   (done) => deployer.deployRelease(done),
+        remove:   (done) => deployer.removeRelease(done),
+        rollback: (done) => deployer.rollbackToPreviousRelease(done),
     }
 }
 
@@ -55,6 +58,7 @@ function getAbsoluteFilePath(filePath) {
 
 /**
  * Read configuration file
+ * Supports CommonJS (module.exports) and ES modules (export default)
  * @param filePath
  * @param argv
  * @return {*}
@@ -64,18 +68,18 @@ function readConfigurationFile(filePath, argv) {
     const absoluteFilePath = getAbsoluteFilePath(filePath);
 
     if (!fs.existsSync(absoluteFilePath)) {
-        throw 'Configuration file not found "' + absoluteFilePath + '"';
+        throw new Error('Configuration file not found "' + absoluteFilePath + '"');
     }
 
-    const rawConfiguration = require(absoluteFilePath)({get: key => argv[key]});
+    const configurationModule  = require(absoluteFilePath);
+    const configurationFactory = typeof configurationModule === 'function' ? configurationModule : configurationModule.default;
+    const rawConfiguration     = configurationFactory({get: key => argv[key]});
 
-    return extend(
-        {
-            common: {},
-            environments: {}
-        },
-        rawConfiguration
-    );
+    return {
+        common: {},
+        environments: {},
+        ...rawConfiguration,
+    };
 }
 
 /**
@@ -87,10 +91,10 @@ function readConfigurationFile(filePath, argv) {
 function mergeConfiguration(rawConfiguration, environment) {
 
     if (!rawConfiguration.environments[environment]) {
-        throw 'Environment "' + environment + '" not found in configuration';
+        throw new Error('Environment "' + environment + '" not found in configuration');
     }
 
-    return extend({}, rawConfiguration.common, rawConfiguration.environments[environment]);
+    return {...rawConfiguration.common, ...rawConfiguration.environments[environment]};
 }
 
 export function listEnvironments(argv) {
@@ -113,7 +117,7 @@ export function listEnvironments(argv) {
     if (Object.keys(environmentDescriptions).length === 0) {
         const configurationFilename = argv.config;
         console.log('There are no environments defined in the configuration file.');
-        console.log(chalk`You can add some by editing the {yellow ${configurationFilename}} file.`);
+        console.log(`You can add some by editing the ${chalk.yellow(configurationFilename)} file.`);
 
         return;
     }

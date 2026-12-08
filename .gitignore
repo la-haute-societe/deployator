@@ -3,6 +3,3 @@
 
 # NPM
 /node_modules
-
-# Transpiled files
-/dist

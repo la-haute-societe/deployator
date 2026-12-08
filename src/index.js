@@ -1,48 +1,51 @@
 #!/usr/bin/env node
 
-import Deployator, { listEnvironments } from './Deployator';
+import Deployator, { listEnvironments } from './Deployator.js';
 import Deployer from 'ssh-deploy-release';
+import chalk from 'chalk';
 import yargs from 'yargs';
-import initializeConfiguration from './initialize-configuration';
+import { hideBin } from 'yargs/helpers';
+import initializeConfiguration from './initialize-configuration.js';
 
-const argv = yargs
+yargs(hideBin(process.argv))
+    .scriptName('deployator')
     .command({
         command: 'list [--config]',
         desc: 'List available environments',
-        handler: (argv) => {
+        handler: (argv) => run(() => {
           listEnvironments(argv);
-        }
+        })
     })
     .command({
         command: 'deploy [--config] [--environment] [--debug] [--synchronize]',
         desc: 'Deploy release to the remote server',
-        handler: (argv) => {
+        handler: (argv) => run(() => {
             const deployator = new Deployator(argv, Deployer);
-            deployator.deploy();
-        }
+            deployator.deploy(setExitCode);
+        })
     })
     .command({
         command: 'remove [--config] [--environment] [--debug]',
-        desc: 'Deploy release to the remote server',
-        handler: (argv) => {
+        desc: 'Remove release from the remote server',
+        handler: (argv) => run(() => {
             const deployator = new Deployator(argv, Deployer);
-            deployator.remove();
-        }
+            deployator.remove(setExitCode);
+        })
     })
     .command({
         command: 'rollback [--config] [--environment] [--debug]',
         desc: 'Rollback to the previous release',
-        handler: (argv) => {
+        handler: (argv) => run(() => {
           const deployator = new Deployator(argv, Deployer);
-          deployator.rollback();
-        }
+          deployator.rollback(setExitCode);
+        })
     })
     .command({
         command: 'init [--config]',
         desc: 'Initialize configuration file',
-        handler: (argv) => {
+        handler: (argv) => run(() => {
             initializeConfiguration(argv.config);
-        }
+        })
     })
     .demandCommand()
     .option('config', {
@@ -65,4 +68,28 @@ const argv = yargs
     })
     .help()
     .showHelpOnFail()
-    .argv;
+    .parse();
+
+/**
+ * Run a command handler, displaying errors without stack trace
+ * @param handler
+ */
+function run(handler) {
+    try {
+        handler();
+    } catch (error) {
+        console.error(chalk.red(error.message));
+        process.exit(1);
+    }
+}
+
+/**
+ * Set a failure exit code if an operation failed
+ * The error has already been displayed by ssh-deploy-release
+ * @param error
+ */
+function setExitCode(error) {
+    if (error) {
+        process.exitCode = 1;
+    }
+}

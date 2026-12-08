@@ -1,10 +1,11 @@
-import { describe, it } from 'mocha';
-import { assert } from 'chai';
-import fs from 'fs';
-import tmp from 'tmp';
-import rimraf from 'rimraf';
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import initializeConfiguration from '../src/initialize-configuration';
+import initializeConfiguration from '../src/initialize-configuration.js';
+import Deployator from '../src/Deployator.js';
 import * as sinon from 'sinon';
 
 describe('Initialize configuration', function () {
@@ -28,12 +29,12 @@ describe('Initialize configuration', function () {
         initializeConfiguration(relativeFilePath);
 
         // Check if the job was done correctly
-        assert.isTrue(
+        assert.ok(
             fs.existsSync(relativeFilePath),
             `A new deployator configuration file should have been written to "${relativeFilePath}"`
         );
-        assert.isTrue(consoleInfoStub.called, 'console.info() should have been called');
-        assert.isTrue(
+        assert.ok(consoleInfoStub.called, 'console.info() should have been called');
+        assert.ok(
             consoleInfoStub.calledWith(`✨  Created a boilerplate configuration file at ${relativeFilePath}`),
             `console.info should have been called with "✨  Created a boilerplate configuration file at ${relativeFilePath}"`
         );
@@ -44,13 +45,13 @@ describe('Initialize configuration', function () {
 
 
     it ('should create the configuration file when given an absolute file path', function () {
-        const absoluteFilePath = tmp.tmpNameSync();
+        const absoluteFilePath = path.join(os.tmpdir(), `deployator-${process.pid}-${Date.now()}.js`);
 
         // Do the job
         initializeConfiguration(absoluteFilePath);
 
         // Check if the job was done correctly
-        assert.isTrue(
+        assert.ok(
             fs.existsSync(absoluteFilePath),
             `A new deployator configuration file should have been written to "${absoluteFilePath}"`
         );
@@ -61,20 +62,20 @@ describe('Initialize configuration', function () {
 
 
     it ('should create non-existing configuration file parent directories', function () {
-        const baseDirectory = tmp.tmpNameSync({ unsafeCleanup: true });
+        const baseDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'deployator-'));
         const absoluteFilePath = `${baseDirectory}/long/path/that/is/unlikely/to/exist/__test__deployator-configuration.js`;
 
         // Do the job
         initializeConfiguration(absoluteFilePath);
 
         // Check if the job was done correctly
-        assert.isTrue(
+        assert.ok(
             fs.existsSync(absoluteFilePath),
             `A new deployator configuration file should have been written to "${absoluteFilePath}"`
         );
 
         // Clean up
-        rimraf.sync(baseDirectory);
+        fs.rmSync(baseDirectory, { recursive: true, force: true });
     });
 
 
@@ -91,9 +92,49 @@ describe('Initialize configuration', function () {
         initializeConfiguration(relativeFilePath);
 
         // Check if the job was done correctly
-        assert.isTrue(consoleWarnStub.calledWith(`File "${relativeFilePath}" exists. Aborting.`),);
+        assert.ok(consoleWarnStub.calledWith(`File "${relativeFilePath}" exists. Aborting.`));
 
         // Clean up
         fs.unlinkSync(relativeFilePath);
+    });
+
+
+    describe('module format', function () {
+        let baseDirectory;
+
+        beforeEach(function () {
+            baseDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'deployator-'));
+            sinon.stub(console, 'info');
+        });
+
+        afterEach(function () {
+            fs.rmSync(baseDirectory, { recursive: true, force: true });
+        });
+
+        for (const [description, packageJson, fileName, expectedSyntax] of [
+            ['a .mjs file', null, 'config.mjs', 'export default'],
+            ['a .cjs file', { type: 'module' }, 'config.cjs', 'module.exports'],
+            ['a .js file in an ES module package', { type: 'module' }, 'config.js', 'export default'],
+            ['a .js file in a CommonJS package', { name: 'project' }, 'config.js', 'module.exports'],
+            ['a .js file outside of any package', null, 'config.js', 'module.exports'],
+        ]) {
+            it(`should create a loadable configuration file for ${description}`, function () {
+                if (packageJson) {
+                    fs.writeFileSync(path.join(baseDirectory, 'package.json'), JSON.stringify(packageJson));
+                }
+                const filePath = path.join(baseDirectory, 'sub', fileName);
+
+                initializeConfiguration(filePath);
+
+                assert.ok(fs.readFileSync(filePath, 'utf8').includes(expectedSyntax), `The file should use "${expectedSyntax}"`);
+
+                let configuration;
+                new Deployator(
+                    { config: filePath, environment: 'review', branch: 'main' },
+                    function (deployerConfiguration) { configuration = deployerConfiguration; }
+                );
+                assert.strictEqual(configuration.deployPath, '/path/to/review/main');
+            });
+        }
     });
 });

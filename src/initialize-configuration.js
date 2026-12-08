@@ -1,6 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import mkdir from 'make-dir';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export default function (newConfigurationFilePath) {
     if (!newConfigurationFilePath) {
@@ -12,15 +11,43 @@ export default function (newConfigurationFilePath) {
         return;
     }
 
-    ensureDirectoryExists(path.dirname(newConfigurationFilePath));
+    fs.mkdirSync(path.dirname(newConfigurationFilePath), { recursive: true });
 
-    const templateFilePath = path.resolve(__dirname, 'templates/deployator-config.js');
-    fs.copyFileSync(path.resolve(__dirname, 'templates/deployator-config.js'), newConfigurationFilePath);
+    const templateFileName = isESModule(newConfigurationFilePath) ? 'deployator-config.mjs' : 'deployator-config.cjs';
+    const templateFilePath = path.resolve(import.meta.dirname, 'templates', templateFileName);
+    fs.copyFileSync(templateFilePath, newConfigurationFilePath);
     console.info('✨  Created a boilerplate configuration file at ' + newConfigurationFilePath);
 }
 
-function ensureDirectoryExists (directory) {
-    if (!fs.existsSync(directory)) {
-        mkdir.sync(directory);
+/**
+ * Check if Node.js will load the file as an ES module
+ * (".mjs" extension, or ".js" extension in a package having "type": "module")
+ * @param filePath
+ * @return {boolean}
+ */
+function isESModule(filePath) {
+    const extension = path.extname(filePath);
+
+    if (extension === '.mjs' || extension === '.cjs') {
+        return extension === '.mjs';
+    }
+
+    let directory = path.dirname(path.resolve(filePath));
+    while (true) {
+        const packageJsonPath = path.join(directory, 'package.json');
+
+        if (fs.existsSync(packageJsonPath)) {
+            try {
+                return JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).type === 'module';
+            } catch {
+                return false;
+            }
+        }
+
+        const parentDirectory = path.dirname(directory);
+        if (parentDirectory === directory) {
+            return false;
+        }
+        directory = parentDirectory;
     }
 }
